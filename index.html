@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Открытка на Новый год</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<video id="bg-video" src="stock-footage-a-slow-forward-camera-move-travels-along-a-narrow-snow-covered-path-through-a-dense-winter-forest.webm" autoplay muted loop></video>
+    <!-- Главное окно по центру экрана -->
+    <div class="window">
+    <div class="window-header">
+        <span class="badge">✨ 2027 ✨</span>
+        <h1>До Нового года осталось:</h1>
+    </div>
+
+    <div class="timer">
+        <div class="box">
+            <span id="days">00</span>
+            <p>дней</p>
+        </div>
+        <div class="box">
+            <span id="hours">00</span>
+            <p>часов</p>
+        </div>
+        <div class="box">
+            <span id="minutes">00</span>
+            <p>минут</p>
+        </div>
+        <div class="box">
+            <span id="seconds">00</span>
+            <p>секунд</p>
+        </div>
+    </div>
+
+    <!-- Интерактивный блок -->
+    <div class="future-block">
+        <div id="wish-display" class="wish-box">
+            Нажми на кнопку, чтобы узнать, что ждёт тебя в 2027 году! 🎁
+        </div>
+
+        <div class="controls">
+            <button id="btn-wish" class="btn btn-primary">🔮 Предсказание</button>
+            <button id="btn-shake" class="btn btn-secondary">🎉 Подбросить шары</button>
+            <button id="btn-santa" class="btn btn-secondary">🛷 Позвать Санту</button>
+            <button id="btn-blizzard" class="btn btn-secondary">❄️ Вьюга: Выкл</button>
+        </div>
+        
+        <p class="hint">💡 Подсказка: расталкивай шары курсором или хватай мышкой!</p>
+    </div>
+</div>
+
+
+        
+    </div>
+    
+
+    <!-- Холст на весь экран -->
+    <canvas id="balls-canvas"></canvas>
+
+    <script>
+    // --- 1. ПРОСТОЙ ТАЙМЕР ---
+    let newYear = new Date(2027, 0, 1, 0, 0, 0);
+    function timer() {
+        let now = new Date();
+        let diff = newYear - now;
+        let d = Math.floor(diff / 1000 / 60 / 60 / 24);
+        let h = Math.floor(diff / 1000 / 60 / 60) % 24;
+        let m = Math.floor(diff / 1000 / 60) % 60;
+        let s = Math.floor(diff / 1000) % 60;
+        document.getElementById('days').innerText = d;
+        document.getElementById('hours').innerText = h;
+        document.getElementById('minutes').innerText = m;
+        document.getElementById('seconds').innerText = s;
+    }
+    setInterval(timer, 1000);
+    timer();
+
+    // --- 2. НАСТРОЙКИ ХОЛСТА, ШАРОВ, САНТЫ И СНЕГА ---
+    let canvas = document.getElementById('balls-canvas');
+    let ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+
+    let colors = ['#eb2f06', '#f6b93b', '#20bf6b', '#45aaf2', '#a55eea', '#ff4757'];
+    let balls = [];
+
+    // Переменные снега и метели (ОБЪЯВЛЯЕМ ДО ЗАПУСКА update!)
+    let isBlizzard = false;
+    let snowflakes = [];
+    let windAngle = 0;
+
+    for (let i = 0; i < 160; i++) {
+        snowflakes.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            r: 1.5 + Math.random() * 3.5,
+            speedY: 1 + Math.random() * 2.5,
+            speedX: (Math.random() - 0.5) * 1.5,
+            opacity: 0.4 + Math.random() * 0.6
+        });
+    }
+
+    // Настройки полета Санты
+    let santa = {
+        x: -150,
+        y: canvas.height * 0.75,
+        baseY: canvas.height * 0.75,
+        vx: 6,
+        dir: 1,
+        waveAngle: 0,
+        cooldown: 60
+    };
+
+    let mouse = { x: -1000, y: -1000, prevX: -1000, prevY: -1000, vx: 0, vy: 0 };
+    let draggedBall = null;
+
+    window.addEventListener('mousemove', function(e) {
+        mouse.prevX = mouse.x;
+        mouse.prevY = mouse.y;
+        mouse.x = e.clientX;
+        mouse.y = e.clientY;
+        mouse.vx = mouse.x - mouse.prevX;
+        mouse.vy = mouse.y - mouse.prevY;
+        if (draggedBall !== null) {
+            draggedBall.x = mouse.x;
+            draggedBall.y = mouse.y;
+            draggedBall.vx = mouse.vx;
+            draggedBall.vy = mouse.vy;
+        }
+    });
+
+    window.addEventListener('mousedown', function(e) {
+        for (let i = balls.length - 1; i >= 0; i--) {
+            let b = balls[i];
+            let dx = e.clientX - b.x;
+            let dy = e.clientY - b.y;
+            let dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist <= b.r + 5) {
+                draggedBall = b;
+                draggedBall.vx = 0;
+                draggedBall.vy = 0;
+                break;
+            }
+        }
+    });
+
+    window.addEventListener('mouseup', function() {
+        if (draggedBall !== null) {
+            draggedBall.vx = Math.max(-25, Math.min(25, mouse.vx * 1.2));
+            draggedBall.vy = Math.max(-25, Math.min(25, mouse.vy * 1.2));
+            draggedBall = null;
+        }
+    });
+
+    for (let i = 0; i < 350; i++) {
+        let r = 20 + Math.random() * 10;
+        balls.push({
+            x: Math.random() * (canvas.width - r * 2) + r,
+            y: -50 - Math.random() * 1500,
+            vx: (Math.random() - 0.5) * 3,
+            vy: 0,
+            r: r,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            pattern: Math.floor(Math.random() * 4),
+            angle: (Math.random() - 0.5) * 0.5
+        });
+    }
+
+    function drawSanta() {
+        if (santa.cooldown > 0) return;
+        ctx.save();
+        ctx.translate(santa.x, santa.y);
+        if (santa.dir === 1) {
+            ctx.scale(-1, 1);
+        }
+        ctx.shadowColor = '#f6b93b';
+        ctx.shadowBlur = 20;
+        ctx.font = '54px Arial';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('🦌🛷🎅', 0, 0);
+        ctx.restore();
+    }
+
+    function updateSanta() {
+        if (santa.cooldown > 0) {
+            santa.cooldown--;
+            return;
+        }
+        santa.x += santa.vx * santa.dir;
+        santa.waveAngle += 0.05;
+        santa.y = santa.baseY + Math.sin(santa.waveAngle) * 35;
+
+        if ((santa.dir === 1 && santa.x > canvas.width + 180) || (santa.dir === -1 && santa.x < -180)) {
+            santa.cooldown = 120;
+            santa.dir = Math.random() > 0.5 ? 1 : -1;
+            santa.x = santa.dir === 1 ? -160 : canvas.width + 160;
+            santa.baseY = canvas.height * (0.45 + Math.random() * 0.45);
+            santa.vx = 5 + Math.random() * 4;
+        }
+    }
+
+    function updateAndDrawSnow() {
+        windAngle += 0.02;
+        let windForce = isBlizzard ? 12 + Math.sin(windAngle) * 5 : Math.sin(windAngle) * 0.8;
+        let speedMultiplier = isBlizzard ? 2.5 : 1;
+
+        ctx.save();
+        for (let i = 0; i < snowflakes.length; i++) {
+            let s = snowflakes[i];
+            s.y += s.speedY * speedMultiplier;
+            s.x += s.speedX + windForce;
+
+            if (s.y > canvas.height) {
+                s.y = -10;
+                s.x = Math.random() * canvas.width;
+            }
+            if (s.x > canvas.width + 10) {
+                s.x = -10;
+            } else if (s.x < -10) {
+                s.x = canvas.width + 10;
+            }
+
+            ctx.beginPath();
+            if (isBlizzard) {
+                ctx.strokeStyle = `rgba(255, 255, 255, ${s.opacity})`;
+                ctx.lineWidth = s.r * 0.7;
+                ctx.moveTo(s.x, s.y);
+                ctx.lineTo(s.x - windForce * 1.2, s.y - s.speedY * 1.5);
+                ctx.stroke();
+            } else {
+                ctx.fillStyle = `rgba(255, 255, 255, ${s.opacity})`;
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+        ctx.restore();
+    }
+
+    function drawOrnament(b) {
+        ctx.save();
+        ctx.translate(b.x, b.y);
+        ctx.rotate(b.angle);
+
+        ctx.fillStyle = '#f1c40f';
+        ctx.fillRect(-b.r * 0.25, -b.r - 5, b.r * 0.5, 6);
+
+        ctx.beginPath();
+        ctx.arc(0, -b.r - 7, 3.5, 0, Math.PI * 2);
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#f1c40f';
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = b.color;
+        ctx.fill();
+
+        ctx.save();
+        ctx.clip();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+
+        if (b.pattern === 0) {
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(-b.r, -4);
+            ctx.lineTo(b.r, -4);
+            ctx.moveTo(-b.r, 4);
+            ctx.lineTo(b.r, 4);
+            ctx.stroke();
+        } else if (b.pattern === 1) {
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(-b.r, 0);
+            for (let x = -b.r; x <= b.r; x += 8) {
+                ctx.lineTo(x, -4);
+                ctx.lineTo(x + 4, 4);
+            }
+            ctx.stroke();
+        } else if (b.pattern === 2) {
+            let dots = [[-7, -5], [6, -6], [0, 2], [-8, 7], [7, 6]];
+            for (let d = 0; d < dots.length; d++) {
+                ctx.beginPath();
+                ctx.arc(dots[d][0], dots[d][1], 2.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else {
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(-8, 0);
+            ctx.lineTo(8, 0);
+            ctx.moveTo(0, -8);
+            ctx.lineTo(0, 8);
+            ctx.moveTo(-6, -6);
+            ctx.lineTo(6, 6);
+            ctx.moveTo(-6, 6);
+            ctx.lineTo(6, -6);
+            ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(-b.r * 0.35, -b.r * 0.35, b.r * 0.22, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.fill();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(0, 0, b.r, 0, Math.PI * 2);
+        if (b === draggedBall) {
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffffff';
+        } else {
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        }
+        ctx.stroke();
+        ctx.restore();
+    }
+
+    function update() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        updateSanta();
+
+        for (let i = 0; i < balls.length; i++) {
+            let b = balls[i];
+            if (b === draggedBall) continue;
+
+            b.vy += 0.5;
+            b.vx *= 0.96;
+            b.vy *= 0.98;
+            b.x += b.vx;
+            b.y += b.vy;
+            b.angle += b.vx * 0.02;
+
+            if (b.y + b.r > canvas.height) {
+                b.y = canvas.height - b.r;
+                if (Math.abs(b.vy) > 1.5) {
+                    b.vy = -b.vy * 0.45;
+                } else {
+                    b.vy = 0;
+                }
+            }
+            if (b.x - b.r < 0) {
+                b.x = b.r;
+                b.vx = -b.vx * 0.5;
+            }
+            if (b.x + b.r > canvas.width) {
+                b.x = canvas.width - b.r;
+                b.vx = -b.vx * 0.5;
+            }
+
+            if (draggedBall === null) {
+                let dx = b.x - mouse.x;
+                let dy = b.y - mouse.y;
+                let dist = Math.sqrt(dx * dx + dy * dy);
+                let pushRadius = b.r + 75;
+                if (dist < pushRadius && dist > 0) {
+                    let force = (pushRadius - dist) / pushRadius;
+                    b.vx += (dx / dist) * force * 18;
+                    b.vy += (dy / dist) * force * 18 - 5;
+                }
+            }
+
+            if (santa.cooldown === 0) {
+                let sdx = b.x - santa.x;
+                let sdy = b.y - santa.y;
+                let sdist = Math.sqrt(sdx * sdx + sdy * sdy);
+                let santaRadius = b.r + 85;
+                if (sdist < santaRadius && sdist > 0) {
+                    let sforce = (santaRadius - sdist) / santaRadius;
+b.vx += (sdx / sdist) * sforce * 18;
+b.vy += (sdy / sdist) * sforce * 18 - 6;
+}
+}
+if (Math.abs(b.vx) < 0.08) b.vx = 0;
+if (Math.abs(b.vy) < 0.08) b.vy = 0;
+}
+for (let step = 0; step < 6; step++) {
+for (let i = 0; i < balls.length; i++) {
+for (let j = i + 1; j < balls.length; j++) {
+let b1 = balls[i];
+let b2 = balls[j];
+let dx = b2.x - b1.x;
+let dy = b2.y - b1.y;
+let dist = Math.sqrt(dx * dx + dy * dy);
+let minDist = b1.r + b2.r;
+if (dist < minDist && dist > 0) {
+let overlap = (minDist - dist) * 0.5;
+let nx = dx / dist;
+let ny = dy / dist;
+if (b1 === draggedBall) {
+b2.x += nx * overlap * 2;
+b2.y += ny * overlap * 2;
+b2.vx += nx * 3;
+b2.vy += ny * 3;
+} else if (b2 === draggedBall) {
+b1.x -= nx * overlap * 2;
+b1.y -= ny * overlap * 2;
+b1.vx -= nx * 3;
+b1.vy -= ny * 3;
+} else {
+b1.x -= nx * overlap;
+b1.y -= ny * overlap;
+b2.x += nx * overlap;
+b2.y += ny * overlap;
+if (step === 0) {
+let relVx = b2.vx - b1.vx;
+let relVy = b2.vy - b1.vy;
+let speed = relVx * nx + relVy * ny;
+if (speed < -1.5) {
+let bounce = speed * 0.35;
+b1.vx += nx * bounce;
+b1.vy += ny * bounce;
+b2.vx -= nx * bounce;
+b2.vy -= ny * bounce;
+} else {
+b1.vx *= 0.85;
+b1.vy *= 0.85;
+b2.vx *= 0.85;
+b2.vy *= 0.85;
+}
+}
+}
+}
+}
+}
+}
+for (let i = 0; i < balls.length; i++) {
+drawOrnament(balls[i]);
+}
+drawSanta();
+updateAndDrawSnow();
+mouse.vx *= 0.5;
+mouse.vy *= 0.5;
+requestAnimationFrame(update);
+}
+update();
+// --- 3. ПЛОТНАЯ ГИРЛЯНДА ---
+let bulbColors = ['#ff3838', '#ff9f1a', '#fff200', '#32ff7e', '#18dcff', '#cd84f1'];
+function createBulb(parent, x, y, index, baseAngle) {
+let bulb = document.createElement('div');
+let shape = Math.floor(Math.random() * 4);
+bulb.className = 'bulb shape-' + shape;
+let color = bulbColors[index % bulbColors.length];
+bulb.style.backgroundColor = color;
+bulb.style.color = color;
+bulb.style.left = x + 'px';
+bulb.style.top = y + 'px';
+let randomTilt = (Math.random() - 0.5) * 70;
+let finalAngle = baseAngle + randomTilt;
+bulb.style.transform = 'rotate(' + finalAngle + 'deg)';
+bulb.style.animationDelay = (index % 4) * 0.3 + 's';
+parent.appendChild(bulb);
+}
+let stepScreen = 15;
+let idx = 0;
+for (let x = 8; x < window.innerWidth - 10; x += stepScreen) {
+createBulb(document.body, x, 4, idx++, 0);
+createBulb(document.body, x, window.innerHeight - 4, idx++, 180);
+}
+for (let y = 18; y < window.innerHeight - 18; y += stepScreen) {
+createBulb(document.body, 4, y, idx++, -90);
+createBulb(document.body, window.innerWidth - 4, y, idx++, 90);
+}
+window.addEventListener('load', function() {
+let win = document.querySelector('.window');
+let w = win.offsetWidth;
+let h = win.offsetHeight;
+let stepWin = 14;
+for (let x = 10; x < w - 10; x += stepWin) {
+createBulb(win, x, -10, idx++, 180);
+createBulb(win, x, h + 4, idx++, 0);
+}
+for (let y = 10; y < h - 10; y += stepWin) {
+createBulb(win, -10, y, idx++, 90);
+createBulb(win, w + 4, y, idx++, -90);
+}
+});
+// --- 4. ИНТЕРАКТИВ В ОКНЕ ---
+const wishes = [
+"В 2027 году тебя ждёт путешествие, которое ты запомнишь на всю жизнь! ✈️",
+"Удача будет буквально преследовать тебя с первых дней января! 🍀",
+"Твоя самая смелая идея выстрелит и принесёт отличный результат! 🚀",
+"В новом году вокруг будет много поводов для искреннего смеха и тепла! ☕",
+"Ожидай неожиданный, но очень приятный подарок судьбы уже весной! 🎁",
+"Все сложные задачи решатся легче, чем ты думаешь. Просто верь в себя! ⭐",
+"2027 год подарит тебе знакомство с удивительными людьми! 🤝"
+];
+const wishDisplay = document.getElementById('wish-display');
+const btnWish = document.getElementById('btn-wish');
+const btnShake = document.getElementById('btn-shake');
+const btnSanta = document.getElementById('btn-santa');
+const btnBlizzard = document.getElementById('btn-blizzard');
+btnWish.addEventListener('click', function() {
+wishDisplay.style.opacity = '0';
+wishDisplay.style.transform = 'scale(0.95)';
+setTimeout(() => {
+const randomWish = wishes[Math.floor(Math.random() * wishes.length)];
+wishDisplay.innerText = randomWish;
+wishDisplay.style.opacity = '1';
+wishDisplay.style.transform = 'scale(1)';
+}, 180);
+});
+btnShake.addEventListener('click', function() {
+for (let i = 0; i < balls.length; i++) {
+balls[i].vy = -12 - Math.random() * 14;
+balls[i].vx += (Math.random() - 0.5) * 16;
+}
+});
+btnSanta.addEventListener('click', function() {
+if (santa.cooldown > 0) {
+santa.cooldown = 0;
+} else {
+santa.vx += 4;
+}
+});
+btnBlizzard.addEventListener('click', function() {
+isBlizzard = !isBlizzard;
+if (isBlizzard) {
+btnBlizzard.innerText = '❄️ Вьюга: Вкл';
+btnBlizzard.style.background = '#eb2f06';
+} else {
+btnBlizzard.innerText = '❄️ Вьюга: Выкл';
+btnBlizzard.style.background = '#1e3799';
+}
+});
+</script>
+</body> 
+</html>
